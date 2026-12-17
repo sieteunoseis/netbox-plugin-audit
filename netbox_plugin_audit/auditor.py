@@ -8,9 +8,11 @@ import tempfile
 from .checks import CategoryResult
 from .checks.certification import check_certification
 from .checks.changelog import check_changelog
+from .checks.compatibility import check_compatibility
 from .checks.django_app import check_django_app
 from .checks.github import check_github
 from .checks.linting import check_linting
+from .checks.netbox_api import check_netbox_api
 from .checks.packaging import check_packaging
 from .checks.pluginconfig import check_pluginconfig
 from .checks.pyproject import check_pyproject
@@ -118,7 +120,9 @@ def _clone_repo(url: str, dest: str) -> bool:
     return result.returncode == 0
 
 
-def audit_plugin(source: str, skip_lint: bool = False, skip_build: bool = False) -> dict:
+def audit_plugin(
+    source: str, skip_lint: bool = False, skip_build: bool = False, netbox_version: str | None = None
+) -> dict:
     """
     Audit a NetBox plugin.
 
@@ -126,6 +130,7 @@ def audit_plugin(source: str, skip_lint: bool = False, skip_build: bool = False)
         source: Git URL or local path to plugin
         skip_lint: Skip black/isort/flake8 checks
         skip_build: Skip package build test
+        netbox_version: NetBox release to grade API findings against (default: max_version or latest known)
 
     Returns:
         dict with keys: plugin_name, version, categories, summary
@@ -165,6 +170,8 @@ def audit_plugin(source: str, skip_lint: bool = False, skip_build: bool = False)
         categories.append(check_changelog(plugin_path))
         categories.append(check_readme(plugin_path))
         categories.append(check_django_app(plugin_path, pkg_dir))
+        categories.append(check_netbox_api(plugin_path, pkg_dir))
+        categories.append(check_compatibility(plugin_path, pkg_dir, version, netbox_version))
         categories.append(check_workflows(plugin_path, pkg_dir))
         categories.append(check_security(plugin_path, pkg_dir))
         categories.append(check_certification(plugin_path, pkg_dir))

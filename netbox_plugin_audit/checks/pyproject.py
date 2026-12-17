@@ -1,6 +1,7 @@
 """Check pyproject.toml configuration."""
 
 import os
+import re
 
 try:
     import tomllib
@@ -78,11 +79,21 @@ def check_pyproject(plugin_path: str, pkg_dir: str | None) -> CategoryResult:
 
     # requires-python check
     req_python = project.get("requires-python", "")
-    if "3.10" in req_python or "3.11" in req_python or "3.12" in req_python:
+    # NetBox 4.5+ runs only on Python 3.12, 3.13, 3.14 (4.0-4.4: 3.10+)
+    floor = re.search(r">=?\s*3\.(\d+)", req_python)
+    if floor and int(floor.group(1)) >= 12:
         results.append(CheckResult("python_version", Severity.PASS, f"requires-python: {req_python}"))
+    elif floor and int(floor.group(1)) >= 10:
+        results.append(
+            CheckResult(
+                "python_version",
+                Severity.INFO,
+                f"requires-python: {req_python} (NetBox 4.5+ needs Python 3.12+; use >=3.12 if min_version >= 4.5)",
+            )
+        )
     elif req_python:
         results.append(
-            CheckResult("python_version", Severity.WARNING, f"requires-python: {req_python} (expected >=3.10)")
+            CheckResult("python_version", Severity.WARNING, f"requires-python: {req_python} (expected >=3.12)")
         )
 
     # Classifiers

@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-17
+
+### Added
+- **NetBox Compatibility** category: 36 rules from the v4.0 plugin migration guide and the v4.2–v4.7 release notes
+  - Removed/deprecated APIs (e.g. `extras.plugins`, singular `PluginTemplateExtension.model`, `core.models.contenttypes`,
+    `OptionalLimitOffsetPagination`, `{% querystring request %}`, `settings.EMAIL_*`, MPTT methods/columns after the 4.7 ltree switch)
+  - APIs newer than the plugin's `min_version` (PrimaryModel family 4.5, ObjectAction 4.4, GenericObjectChoiceField 4.7, …)
+  - Per-release verdict for NetBox 4.0–4.7: *likely compatible* / *verify* / *incompatible* / *outside declared range*
+  - `--netbox-version X.Y` grades findings against a chosen release (default: `max_version`, else 4.7)
+  - COMPATIBILITY.md table checked against `min_version`/`max_version` (WARNING when missing)
+- **NetBox Plugin API** category: NetBox base classes for models/tables/filtersets/forms/serializers, CapWords model names,
+  `brief_fields`, `@register_filterset`, `get_model_urls()`, `@register_model_view`, `ViewTab`, navigation `menu`/`menu_items`,
+  NetBox 4.7 form hints (`Choice` descriptions, `GenericObjectChoiceField`)
+- PluginConfig: all NetBox 4.7 attributes recognised (`release_track`, `queues`, `events_pipeline`, `serializer_resolver`,
+  `jinja_filters`, `graphql_*_extensions`, `event_rule_actions`, …); unknown attributes flagged; resource paths
+  (`search_indexes`, `menu`, `template_extensions`, …) checked to resolve; required/default settings overlap
+
+### Changed
+- Python recommendations follow NetBox 4.5+ (3.12, 3.13, 3.14) instead of 3.10–3.12
+- Linting uses ruff alone when the plugin uses ruff, with the plugin's own CI `--select`; black/isort/flake8 only otherwise
+- Linters run via the current interpreter (`sys.executable`), so they are found inside a venv
+
+### Fixed
+- ruff/flake8 issue counts counted output lines instead of issues (e.g. 1997 instead of 76)
+- `ruff format` reformat count was always 0
+
 ## [0.2.0] - 2026-02-26
 
 ### Added

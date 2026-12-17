@@ -88,6 +88,136 @@ def _find_config_assignment(tree):
     return None
 
 
+# PluginConfig attributes supported by NetBox 4.7 (netbox/plugins/__init__.py)
+KNOWN_CONFIG_ATTRS = {
+    "name",
+    "label",
+    "verbose_name",
+    "author",
+    "author_email",
+    "description",
+    "version",
+    "release_track",
+    "base_url",
+    "min_version",
+    "max_version",
+    "default_settings",
+    "required_settings",
+    "middleware",
+    "queues",
+    "django_apps",
+    "search_indexes",
+    "data_backends",
+    "event_rule_actions",
+    "graphql_schema",
+    "jinja_filters",
+    "graphql_type_extensions",
+    "graphql_filter_extensions",
+    "menu",
+    "menu_items",
+    "serializer_resolver",
+    "template_extensions",
+    "user_preferences",
+    "events_pipeline",
+    "default_auto_field",
+    "path",
+}
+
+# Default module.attribute each resource is loaded from (netbox.plugins.DEFAULT_RESOURCE_PATHS)
+DEFAULT_RESOURCE_PATHS = {
+    "search_indexes": "search.indexes",
+    "data_backends": "data_backends.backends",
+    "event_rule_actions": "event_rules.event_rule_actions",
+    "graphql_schema": "graphql.schema",
+    "graphql_type_extensions": "graphql_extensions.type_extensions",
+    "graphql_filter_extensions": "graphql_extensions.filter_extensions",
+    "jinja_filters": "jinja_env.filters",
+    "menu": "navigation.menu",
+    "menu_items": "navigation.menu_items",
+    "template_extensions": "template_content.template_extensions",
+    "user_preferences": "preferences.preferences",
+}
+
+
+def _literal(node):
+    try:
+        return ast.literal_eval(node)
+    except Exception:
+        return None
+
+
+def _check_config_resources(config_class, pkg_path: str, results: list) -> None:
+    """Unknown attributes, required/default setting overlap, and resource paths that don't resolve."""
+    from ._source import module_defines
+
+    raw = {}
+    for node in config_class.body:
+        if isinstance(node, ast.Assign):
+            for t in node.targets:
+                if isinstance(t, ast.Name):
+                    raw[t.id] = node.value
+
+    unknown = sorted(a for a in raw if a not in KNOWN_CONFIG_ATTRS and not a.startswith("_"))
+    if unknown:
+        results.append(
+            CheckResult(
+                "unknown_attrs",
+                Severity.WARNING,
+                f"PluginConfig attribute(s) NetBox does not read (typo?): {', '.join(unknown)}",
+            )
+        )
+    else:
+        results.append(CheckResult("unknown_attrs", Severity.PASS, "All PluginConfig attributes are recognised"))
+
+    req = _literal(raw["required_settings"]) if "required_settings" in raw else None
+    dflt = _literal(raw["default_settings"]) if "default_settings" in raw else None
+    if isinstance(req, (list, tuple)) and isinstance(dflt, dict):
+        overlap = sorted(set(req) & set(dflt))
+        if overlap:
+            results.append(
+                CheckResult(
+                    "settings_overlap",
+                    Severity.WARNING,
+                    f"In both required_settings and default_settings (default ignored): {', '.join(overlap)}",
+                )
+            )
+
+    for attr, default_path in DEFAULT_RESOURCE_PATHS.items():
+        if attr in raw:
+            value = _literal(raw[attr])
+            if not isinstance(value, str):
+                continue  # set inline (list/object), nothing to resolve
+            path = value
+        else:
+            path = default_path
+        status = module_defines(pkg_path, path)
+        module = path.rsplit(".", 1)[0]
+        if status is False and attr == "search_indexes" and attr not in raw:
+            from ._source import module_files, read_text
+
+            if any("@register_search" in read_text(f) for f in module_files(pkg_path, module)):
+                results.append(CheckResult("res_search_indexes", Severity.PASS, "Search indexes use @register_search"))
+                continue
+        if status is False and attr in ("menu", "menu_items") and attr not in raw:
+            other = "menu_items" if attr == "menu" else "menu"
+            if module_defines(pkg_path, DEFAULT_RESOURCE_PATHS[other]):
+                continue  # menu and menu_items are alternatives
+        if status is True:
+            results.append(CheckResult(f"res_{attr}", Severity.PASS, f"{attr} -> {path} resolves"))
+        elif status is False:
+            results.append(
+                CheckResult(
+                    f"res_{attr}",
+                    Severity.WARNING,
+                    f"{attr}: {module} exists but does not define `{path.rsplit('.', 1)[1]}` (won't be loaded)",
+                )
+            )
+        elif attr in raw:
+            results.append(
+                CheckResult(f"res_{attr}", Severity.ERROR, f"{attr} = '{path}' but module {module} not found")
+            )
+
+
 def check_pluginconfig(plugin_path: str, pkg_dir: str | None) -> CategoryResult:
     """Validate PluginConfig class attributes."""
     cat = CategoryResult(name="PluginConfig", icon="C")
@@ -217,6 +347,8 @@ def check_pluginconfig(plugin_path: str, pkg_dir: str | None) -> CategoryResult:
                 )
         except (ValueError, IndexError):
             pass
+
+    _check_config_resources(config_class, os.path.join(plugin_path, pkg_dir), results)
 
     # Check ready() method for widget import (only if widgets.py exists with widget classes)
     widgets_path = os.path.join(plugin_path, pkg_dir, "widgets.py")

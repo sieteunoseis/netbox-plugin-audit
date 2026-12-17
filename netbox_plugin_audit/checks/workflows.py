@@ -83,15 +83,26 @@ def check_workflows(plugin_path: str, pkg_dir: str | None) -> CategoryResult:
 
         # Check Python version matrix
         py_versions = re.findall(r"['\"]?(3\.1[0-9])['\"]?", ci_content)
-        unique_versions = sorted(set(py_versions))
-        if len(unique_versions) >= 2:
+        unique_versions = sorted(set(py_versions), key=lambda v: int(v.split(".")[1]))
+        # NetBox 4.5+ supports Python 3.12, 3.13 and 3.14 only
+        old = [v for v in unique_versions if int(v.split(".")[1]) < 12]
+        if old:
+            results.append(
+                CheckResult(
+                    "ci_python_matrix",
+                    Severity.INFO,
+                    f"Tests Python {', '.join(unique_versions)}: {', '.join(old)} unsupported by NetBox 4.5+ "
+                    "(drop if min_version >= 4.5)",
+                )
+            )
+        elif len(unique_versions) >= 2:
             results.append(CheckResult("ci_python_matrix", Severity.PASS, f"Tests Python {', '.join(unique_versions)}"))
         elif len(unique_versions) == 1:
             results.append(
                 CheckResult(
                     "ci_python_matrix",
-                    Severity.WARNING,
-                    f"Only tests Python {unique_versions[0]} (recommend 3.10, 3.11, 3.12)",
+                    Severity.INFO,
+                    f"Only tests Python {unique_versions[0]} (NetBox 4.5+ supports 3.12, 3.13, 3.14)",
                 )
             )
         else:

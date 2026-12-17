@@ -58,7 +58,6 @@ def check_structure(plugin_path: str, pkg_dir: str | None) -> CategoryResult:
     # Recommended files
     for fname, sev, msg in [
         ("CONTRIBUTING.md", Severity.INFO, "CONTRIBUTING.md not found (recommended)"),
-        ("COMPATIBILITY.md", Severity.INFO, "COMPATIBILITY.md not found (recommended for version tracking)"),
         (".editorconfig", Severity.INFO, ".editorconfig not found (recommended for consistent formatting)"),
         (".pre-commit-config.yaml", Severity.INFO, ".pre-commit-config.yaml not found (recommended)"),
     ]:

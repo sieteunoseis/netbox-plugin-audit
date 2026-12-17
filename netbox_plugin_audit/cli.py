@@ -36,6 +36,11 @@ def main():
         help="Skip package build test",
     )
     parser.add_argument(
+        "--netbox-version",
+        metavar="X.Y",
+        help="NetBox release to grade removed/deprecated API findings against (default: max_version, else latest known)",
+    )
+    parser.add_argument(
         "--version",
         action="version",
         version=f"%(prog)s {__version__}",
@@ -47,6 +52,7 @@ def main():
         source=args.source,
         skip_lint=args.skip_lint,
         skip_build=args.skip_build,
+        netbox_version=args.netbox_version,
     )
 
     if args.format == "json":
