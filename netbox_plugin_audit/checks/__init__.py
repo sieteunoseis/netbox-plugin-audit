@@ -1,7 +1,15 @@
 """Check result types and severity levels."""
 
+import re
 from dataclasses import dataclass, field
 from enum import Enum
+
+EMAIL = re.compile(r"\b([A-Za-z0-9._%+-])[A-Za-z0-9._%+-]*@([A-Za-z0-9-])[A-Za-z0-9.-]*(\.[A-Za-z]{2,})\b")
+
+
+def mask_emails(text: str) -> str:
+    """j.doe@example.com -> j***@e***.com, so reports posted publicly don't expose addresses."""
+    return EMAIL.sub(lambda m: f"{m.group(1)}***@{m.group(2)}***{m.group(3)}", text)
 
 
 class Severity(Enum):
@@ -17,6 +25,9 @@ class CheckResult:
     severity: Severity
     message: str
     category: str = ""
+
+    def __post_init__(self):
+        self.message = mask_emails(self.message)
 
 
 @dataclass

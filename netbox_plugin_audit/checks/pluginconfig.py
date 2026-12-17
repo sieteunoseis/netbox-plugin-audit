@@ -318,9 +318,9 @@ def check_pluginconfig(plugin_path: str, pkg_dir: str | None) -> CategoryResult:
     if "author_email" in attrs and not attrs["author_email"].startswith("__ref__"):
         email = attrs["author_email"]
         if re.match(r"^[^@]+@[^@]+\.[^@]+$", email):
-            results.append(CheckResult("email_format", Severity.PASS, f"Valid email: {email}"))
+            results.append(CheckResult("email_format", Severity.PASS, "author_email is a valid address"))
         else:
-            results.append(CheckResult("email_format", Severity.WARNING, f"Invalid email format: {email}"))
+            results.append(CheckResult("email_format", Severity.WARNING, "author_email is not a valid address"))
 
     # Validate base_url is URL-safe
     if "base_url" in attrs and not attrs["base_url"].startswith("__ref__"):

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-17
+
+### Security
+- Email addresses are masked in every report (`j***@e***.com`), so audits posted to GitHub issues or release notes
+  don't expose them to scrapers
+
 ## [0.4.1] - 2026-12-17
 
 ### Fixed
