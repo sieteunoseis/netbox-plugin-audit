@@ -29,6 +29,22 @@ def _find_workflow(wf_dir: str, keywords: list[str]) -> str | None:
     return None
 
 
+# `tags: ['v*']`, `tags: [v*]` or a block list `tags:\n  - 'v*'`
+TAG_TRIGGER = re.compile(r"\btags:\s*(\[[^\]]*v|(\n\s*-\s*['\"]?v))")
+
+
+def _find_release_workflow(wf_dir: str) -> str | None:
+    """Among workflows named like a release, prefer the one that runs on a tag push."""
+    candidates = []
+    for wf_file in sorted(os.listdir(wf_dir)):
+        if wf_file.endswith((".yml", ".yaml")) and any(kw in wf_file.lower() for kw in RELEASE_KEYWORDS):
+            candidates.append(os.path.join(wf_dir, wf_file))
+    for path in candidates:
+        if TAG_TRIGGER.search(_read_yaml_simple(path)):
+            return path
+    return candidates[0] if candidates else None
+
+
 def _find_workflow_by_content(wf_dir: str, content_patterns: list[str]) -> str | None:
     """Find a workflow file whose content matches any of the given patterns."""
     for wf_file in sorted(os.listdir(wf_dir)):
@@ -117,7 +133,7 @@ def check_workflows(plugin_path: str, pkg_dir: str | None) -> CategoryResult:
         results.append(CheckResult("ci_exists", Severity.WARNING, "No CI/lint workflow found"))
 
     # Release workflow — find by filename first, then by content
-    rel_path = _find_workflow(wf_dir, RELEASE_KEYWORDS)
+    rel_path = _find_release_workflow(wf_dir)
     if not rel_path:
         rel_path = _find_workflow_by_content(wf_dir, ["pypi", "gh-action-pypi-publish", "twine upload"])
 
@@ -128,7 +144,7 @@ def check_workflows(plugin_path: str, pkg_dir: str | None) -> CategoryResult:
         )
 
         # Check tag trigger
-        if re.search(r"tags.*v\*|tags.*\[.*v", rel_content):
+        if TAG_TRIGGER.search(rel_content):
             results.append(CheckResult("release_trigger", Severity.PASS, "Release triggers on tag push"))
         else:
             results.append(CheckResult("release_trigger", Severity.WARNING, "Release may not trigger on tag push"))

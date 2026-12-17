@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-17
+
+### Fixed
+- Release workflow check missed the multi-line tag trigger (`tags:` then `- 'v*'`) and picked the first release-named
+  workflow instead of the one that runs on a tag push
+
 ## [0.4.0] - 2026-12-17
 
 ### Added
